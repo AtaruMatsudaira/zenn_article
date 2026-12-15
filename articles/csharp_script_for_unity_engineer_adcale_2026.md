@@ -3,7 +3,7 @@ title: "Unity エンジニアがチラ裏スクリプトこそ C#/.NET で書く
 emoji: "🦀"
 type: "tech" # tech: 技術記事 / idea: アイデア
 topics: ["csharp", "dotnet", "unity", "AI"]
-published: false
+published: true
 ---
 
 # 初めに
