@@ -339,6 +339,27 @@ $ ./commit-ranking.cs --since 1.year.ago --top 3
 TOON（Token-Oriented Object Notation）は、LLM に渡すことを前提に設計されたデータフォーマットです。
 同じ形のオブジェクトが並ぶ配列なら、キー名をヘッダに 1 回だけ書いて残りを表形式で表現するので、JSON よりもトークン数を減らせます。
 
+```json
+[
+  {
+    "id": 1,
+    "name": "sword"
+  },
+  {
+    "id": 2,
+    "name": "shield"
+  }
+]
+```
+
+これを TOON にすると、次のようになります。
+
+```
+[2]{id,name}:
+  1,sword
+  2,shield
+```
+
 ### ToonEncoder
 
 Cysharp 製の ToonEncoder を使うと、System.Text.Json と同じ感覚で TOON を出力できます。
@@ -351,9 +372,9 @@ var toon = ToonEncoder.Encode(assets, options);
 
 https://github.com/Cysharp/ToonEncoder
 
-### `--format` での出し分け
-
 人間や他のツール向けには JSON、コーディングエージェント向けには TOON、と出し分けられるようにしておくと便利です。
+
+:::details サンプル: `--format` で JSON と TOON を出し分ける
 
 ```csharp:asset-list.cs
 #:package ConsoleAppFramework@5.7.13
@@ -435,6 +456,8 @@ $ dotnet run asset-list.cs -- list --format toon
   chara_002,Prefab,98304
   bg_title,Texture2D,2097152
 ```
+
+:::
 
 ## コーディングエージェントによる CLI の改修
 
