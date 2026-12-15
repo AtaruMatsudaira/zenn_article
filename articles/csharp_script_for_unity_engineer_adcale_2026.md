@@ -332,58 +332,19 @@ $ ./commit-ranking.cs --since 1.year.ago --top 3
 
 「CLI の出力 ＝ コーディングエージェントの入力」になるので、出力フォーマットの設計が重要になってきます。
 
-## ToonEncoder によるトークンの節約
+## コーディングエージェントによる CLI の改修
 
-### TOON とは
+C# で書いておくと、コーディングエージェント自身が「CLI を改修 → ビルド → 実行して確認」のループを 1 セッションで回しやすいです。
+改修したあとも C# で書かれているので、他のメンバーがそのまま手を入れられます。
 
-TOON（Token-Oriented Object Notation）は、LLM に渡すことを前提に設計されたデータフォーマットです。
-同じ形のオブジェクトが並ぶ配列なら、キー名をヘッダに 1 回だけ書いて残りを表形式で表現するので、JSON よりもトークン数を減らせます。
-
-```json
-[
-  {
-    "id": 1,
-    "name": "sword"
-  },
-  {
-    "id": 2,
-    "name": "shield"
-  }
-]
-```
-
-これを TOON にすると、次のようになります。
-
-```
-[2]{id,name}:
-  1,sword
-  2,shield
-```
-
-### ToonEncoder
-
-Cysharp 製の ToonEncoder を使うと、System.Text.Json と同じ感覚で TOON を出力できます。
-既存の `JsonSerializerOptions` をそのまま使い回せるのが嬉しいところです。
-
-```csharp
-var json = JsonSerializer.Serialize(assets, options);
-var toon = ToonEncoder.Encode(assets, options);
-```
-
-https://github.com/Cysharp/ToonEncoder
-
-人間や他のツール向けには JSON、コーディングエージェント向けには TOON、と出し分けられるようにしておくと便利です。
-
-:::details サンプル: `--format` で JSON と TOON を出し分ける
+ドキュメントについては README を書かせるよりも、コマンドのメソッドに XML ドキュメントコメントを書かせるのがおすすめです。
+`<summary>` や `<param>` を書いておくと、ConsoleAppFramework がそのまま `--help` の説明として使ってくれます。
 
 ```csharp:asset-list.cs
 #:package ConsoleAppFramework@5.7.13
-#:package ToonEncoder@2.0.0
 #:property PublishAot=false
 
-using System.Text.Json;
 using ConsoleAppFramework;
-using Cysharp.AI;
 
 var app = ConsoleApp.Create();
 app.Add<AssetCommands>();
@@ -391,81 +352,16 @@ app.Run(args);
 
 public class AssetCommands
 {
-    static readonly JsonSerializerOptions Options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-    };
-
     /// <summary>
     /// アセットの一覧を出力します。
     /// </summary>
-    /// <param name="format">-f, 出力形式 (json / toon)</param>
-    public void List(string format = "json")
+    /// <param name="type">-t, 絞り込むアセットの種類 (Prefab / Texture2D など)</param>
+    public void List(string type = "")
     {
-        var assets = new[]
-        {
-            new AssetInfo("chara_001", "Prefab", 102400),
-            new AssetInfo("chara_002", "Prefab", 98304),
-            new AssetInfo("bg_title", "Texture2D", 2097152),
-        };
-
-        var output = format == "toon"
-            ? ToonEncoder.Encode(assets, Options)
-            : JsonSerializer.Serialize(assets, Options);
-        Console.WriteLine(output);
+        // ...
     }
 }
-
-public record AssetInfo(string Name, string Type, long Size);
 ```
-
-同じデータを出力してみると、次のようになります。
-
-```sh
-$ dotnet run asset-list.cs -- list --format json
-```
-
-```json
-[
-  {
-    "name": "chara_001",
-    "type": "Prefab",
-    "size": 102400
-  },
-  {
-    "name": "chara_002",
-    "type": "Prefab",
-    "size": 98304
-  },
-  {
-    "name": "bg_title",
-    "type": "Texture2D",
-    "size": 2097152
-  }
-]
-```
-
-```sh
-$ dotnet run asset-list.cs -- list --format toon
-```
-
-```
-[3]{name,type,size}:
-  chara_001,Prefab,102400
-  chara_002,Prefab,98304
-  bg_title,Texture2D,2097152
-```
-
-:::
-
-## コーディングエージェントによる CLI の改修
-
-C# で書いておくと、コーディングエージェント自身が「CLI を改修 → ビルド → 実行して確認」のループを 1 セッションで回しやすいです。
-改修したあとも C# で書かれているので、他のメンバーがそのまま手を入れられます。
-
-ドキュメントについては README を書かせるよりも、コマンドのメソッドに XML ドキュメントコメントを書かせるのがおすすめです。
-先ほどの `asset-list.cs` のように `<summary>` や `<param>` を書いておくと、ConsoleAppFramework がそのまま `--help` の説明として使ってくれます。
 
 ```sh
 $ dotnet run asset-list.cs -- list --help
@@ -474,7 +370,7 @@ Usage: list [options...] [-h|--help] [--version]
 アセットの一覧を出力します。
 
 Options:
-  -f, --format <string>    出力形式 (json / toon) [Default: @"json"]
+  -t, --type <string>    絞り込むアセットの種類 (Prefab / Texture2D など) [Default: @""]
 ```
 
 コードとドキュメントが同じ場所にあるのでずれにくく、コーディングエージェントも `--help` を叩くだけで使い方がわかります。
@@ -505,7 +401,7 @@ Options:
 - 安全性: コーディングエージェントが書いたコードを、型とコンパイラでチェックできる
 - 資産の再利用: Unity 側のロジックをそのまま流用でき、Unity を起動するより軽量に動かせる
 
-さらに、ToonEncoder を使えば、コーディングエージェントに渡すハーネスとしてもトークン効率の良い CLI を作れます。
+さらに、C# で書いた CLI は、コーディングエージェントに渡すハーネスとしてもそのまま使えます。
 
 コーディングエージェントの時代は「誰が書いたか」よりも「チームの誰でも読めて直せるか」が大事になってきていると感じます。
 .NET 10 の file-based app によって、Unity エンジニアがチラ裏スクリプトを C# で書くハードルはほぼなくなりました。
